@@ -333,9 +333,9 @@ function createSeamlessPaperbackCoverGeometry(W, H, T, coverT, bendRadius, spine
       const o1 = o0 + 2;
       const i1 = o0 + 3;
       if (ny > 0) {
-        indices.push(o0, i1, o1, o0, i0, i1);
-      } else {
         indices.push(o0, o1, i1, o0, i1, i0);
+      } else {
+        indices.push(o0, i1, o1, o0, i0, i1);
       }
     }
   };
@@ -380,12 +380,12 @@ function createRoundedPaperbackPageBlock(W, H, T, coverT, bendRadius, foreMat, t
   const halfW = W * 0.5;
   const innerT = Math.max(0.008, T - coverT * 2);
   const halfInnerT = innerT * 0.5;
-  const innerH = Math.max(0.05, H - coverT * 2.1);
+  const innerH = Math.max(0.05, H - 0.0024);
   const halfInnerH = innerH * 0.5;
   const R = THREE.MathUtils.clamp(bendRadius - coverT, 0.003, halfInnerT * 0.85);
 
-  const xFore = halfW - 0.0012;
-  const xSpine = -halfW + coverT * 1.05;
+  const xFore = halfW - 0.0008;
+  const xSpine = -halfW + coverT * 0.95;
   const innerW = Math.max(0.04, xFore - xSpine);
 
   // Build curved 2D outline (in X, Z) of the page block
@@ -432,15 +432,17 @@ function createRoundedPaperbackPageBlock(W, H, T, coverT, bendRadius, foreMat, t
   }
   uvAttr.needsUpdate = true;
 
+  // ShapeGeometry normal is +Z: rotate -PI/2 around X so normal points +Y (upward),
+  // and +PI/2 around X so normal points -Y (downward).
   const topMesh = new THREE.Mesh(capGeo, topBottomMat);
-  topMesh.rotation.x = Math.PI * 0.5;
+  topMesh.rotation.x = -Math.PI * 0.5;
   topMesh.position.y = halfInnerH;
   topMesh.castShadow = true;
   topMesh.receiveShadow = true;
   group.add(topMesh);
 
   const bottomMesh = new THREE.Mesh(capGeo.clone(), topBottomMat);
-  bottomMesh.rotation.x = -Math.PI * 0.5;
+  bottomMesh.rotation.x = Math.PI * 0.5;
   bottomMesh.position.y = -halfInnerH;
   bottomMesh.castShadow = true;
   bottomMesh.receiveShadow = true;

@@ -421,10 +421,10 @@ export function createPageBlockTexture(baseHex = '#f1ece1', orientation = 'verti
     const t = i / count;
     const pos = t * size;
     const wave = Math.sin(i * 1.73) * 0.5 + Math.cos(i * 0.47) * 0.5;
-    const delta = Math.round(wave * 13);
+    const delta = Math.round(wave * 17);
     const cr = Math.max(0, Math.min(255, r + delta));
     const cg = Math.max(0, Math.min(255, g + delta));
-    const cb = Math.max(0, Math.min(255, b + delta - 1));
+    const cb = Math.max(0, Math.min(255, b + delta - 2));
     ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
     if (orientation === 'vertical') {
       ctx.fillRect(pos, 0, size / count + 0.8, size);

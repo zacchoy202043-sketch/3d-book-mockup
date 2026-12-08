@@ -149,8 +149,8 @@ function buildStudioEnvironment(renderer) {
   addSoftbox(2.4, 13.0, [-7.8, 2.2, -7.8], origin, '#f3f7ff', 4.6);
   // 5. Back-Right Vertical Strip Rim Softbox (edge separation on fore-edge)
   addSoftbox(2.2, 13.0, [8.2, 2.0, -7.2], origin, '#fff4e6', 3.8);
-  // 6. Subtle floor bounce card
-  addSoftbox(12.0, 12.0, [0, -9.5, 2.0], origin, '#4a505e', 0.85);
+  // 6. Studio table bounce card (illuminates downward edges & bottom pages naturally)
+  addSoftbox(14.0, 14.0, [0, -9.5, 2.0], origin, '#6e7688', 1.3);
 
   const envRT = pmrem.fromScene(envScene, 0.04);
 
@@ -213,6 +213,11 @@ export class StudioLighting {
     this.rimLeftLight = new THREE.DirectionalLight(0xf4f7ff, 0.9);
     this.rimLeftLight.position.set(-4.8, 2.5, -4.8);
     this.lightRig.add(this.rimLeftLight);
+
+    // Subtle Studio Table Upward Bounce (reveals bottom page block & underside detail)
+    this.underBounceLight = new THREE.DirectionalLight(0xf0f4fc, 0.62);
+    this.underBounceLight.position.set(1.2, -5.2, 2.6);
+    this.lightRig.add(this.underBounceLight);
 
     // Ambient studio hemisphere bounce
     this.hemiLight = new THREE.HemisphereLight(0xf4f7ff, 0x262933, 0.55);
