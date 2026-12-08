@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Studio Book Mockup — 即時書本設計與影樓攝影匯出</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left / Main 3D Studio Viewport -->
+    <main class="studio-stage" id="studioStage" data-bg="transparent">
+      <div class="checkerboard-layer" aria-hidden="true"></div>
+      <canvas id="studioCanvas"></canvas>
+
+      <!-- Framing Safe-Guide Overlay matching selected export aspect ratio -->
+      <div class="framing-guide" id="framingGuide" aria-hidden="true">
+        <div class="framing-box" id="framingBox">
+          <span class="framing-label" id="framingLabel">HD 1920 × 1080 (16:9)</span>
+        </div>
+      </div>
+
+      <!-- Top HUD Badges -->
+      <header class="stage-hud-top">
+        <div class="brand-pill">
+          <span class="brand-dot"></span>
+          <span>STUDIO BOOK MOCKUP</span>
+          <span class="spec-divider">|</span>
+          <span id="bookSpecBadge">148 × 210 × 24 mm · 精裝</span>
+        </div>
+        <div class="hud-actions">
+          <button type="button" class="hud-chip active" id="toggleGuideBtn" title="顯示/隱藏匯出構圖框線">
+            構圖框線 ON
+          </button>
+        </div>
+      </header>
+
+      <!-- Floating Bottom Turntable Controls -->
+      <div class="turntable-bar">
+        <button type="button" class="play-btn" id="playPauseBtn" title="播放 / 暫停 360° 旋轉">
+          <span class="play-icon" id="playPauseIcon">❚❚</span>
+        </button>
+
+        <div class="angle-pills">
+          <button type="button" class="angle-pill" data-angle="0">封面 0°</button>
+          <button type="button" class="angle-pill" data-angle="90">書脊 90°</button>
+          <button type="button" class="angle-pill" data-angle="180">封底 180°</button>
+          <button type="button" class="angle-pill" data-angle="270">書口 270°</button>
+        </div>
+
+        <div class="scrub-wrap">
+          <input type="range" id="angleScrubSlider" min="0" max="360" step="0.5" value="0" aria-label="旋轉角度" />
+          <span class="angle-readout" id="angleReadout">0°</span>
+        </div>
+
+        <button type="button" class="reset-cam-btn" id="resetCamBtn" title="重設鏡頭至參考視角">
+          重設鏡頭
+        </button>
+      </div>
+    </main>
+
+    <!-- Right Control Panel -->
+    <aside class="control-panel" aria-label="書本與攝影控制面板">
+      <div class="panel-header">
+        <div>
+          <h1>影樓書本 Mockup 控制台</h1>
+          <p>即時 360° 預覽 · 紙紋燙金 · HD 透明匯出</p>
+        </div>
+      </div>
+
+      <div class="panel-scroll">
+        <!-- 1. Artwork Uploads & Surface Textures -->
+        <section class="panel-section">
+          <div class="section-title">
+            <span>01. 貼圖上傳與表面質感</span>
+            <span class="section-sub">封面 / 書脊 / 封底</span>
+          </div>
+
+          <div class="upload-grid">
+            <div class="upload-card" data-slot="front">
+              <input type="file" id="uploadFront" accept="image/*" hidden />
+              <div class="upload-thumb" id="thumbFront"></div>
+              <div class="upload-meta">
+                <div class="upload-name">封面 Front</div>
+                <div class="upload-dim" id="dimFront">預設設計 (1024×1450)</div>
+                <div class="upload-btns">
+                  <button type="button" class="mini-btn primary" data-pick="front">上傳圖片</button>
+                  <button type="button" class="mini-btn" data-reset="front">預設</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="upload-card" data-slot="spine">
+              <input type="file" id="uploadSpine" accept="image/*" hidden />
+              <div class="upload-thumb" id="thumbSpine"></div>
+              <div class="upload-meta">
+                <div class="upload-name">書脊 Spine</div>
+                <div class="upload-dim" id="dimSpine">預設設計 (256×1450)</div>
+                <div class="upload-btns">
+                  <button type="button" class="mini-btn primary" data-pick="spine">上傳圖片</button>
+                  <button type="button" class="mini-btn" data-reset="spine">預設</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="upload-card" data-slot="back">
+              <input type="file" id="uploadBack" accept="image/*" hidden />
+              <div class="upload-thumb" id="thumbBack"></div>
+              <div class="upload-meta">
+                <div class="upload-name">封底 Back</div>
+                <div class="upload-dim" id="dimBack">預設設計 (1024×1450)</div>
+                <div class="upload-btns">
+                  <button type="button" class="mini-btn primary" data-pick="back">上傳圖片</button>
+                  <button type="button" class="mini-btn" data-reset="back">預設</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-row two-col">
+            <label class="field">
+              <span>圖片適配 Fit</span>
+              <select id="artworkFitSelect">
+                <option value="cover" selected>填滿裁切 (Cover)</option>
+                <option value="contain">完整留邊 (Contain)</option>
+                <option value="stretch">拉伸填滿 (Stretch)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>裝訂工藝 Binding</span>
+              <select id="bindingSelect">
+                <option value="hardcover" selected>精裝 Hardcover</option>
+                <option value="paperback">平裝 Paperback</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="slider-pair hidden" id="spineCurveRow">
+            <div class="slider-head">
+              <label for="spineCurveRange">平裝書脊弧度 Spine Curve (mm)</label>
+              <span class="val-badge" id="spineCurveVal">1.8 mm</span>
+            </div>
+            <input type="range" id="spineCurveRange" min="0.6" max="4.0" step="0.1" value="1.8" />
+          </div>
+
+          <div class="control-row">
+            <span class="field-label">封面質感（無紋 Smooth / 有紋 Textured）</span>
+            <div class="texture-picker" id="surfacePresetGroup">
+              <div class="texture-row-label">無紋</div>
+              <div class="texture-grid three-col">
+                <button type="button" class="tex-btn" data-surface="smooth-matte">無紋啞面</button>
+                <button type="button" class="tex-btn active" data-surface="smooth-satin">無紋絲光</button>
+                <button type="button" class="tex-btn" data-surface="smooth-glossy">無紋光面</button>
+              </div>
+              <div class="texture-row-label">有紋</div>
+              <div class="texture-grid">
+                <button type="button" class="tex-btn" data-surface="uncoated-fine">微細紙紋</button>
+                <button type="button" class="tex-btn" data-surface="watercolor-cotton">水彩棉紙</button>
+                <button type="button" class="tex-btn" data-surface="laid-ribbed">直條萊妮</button>
+                <button type="button" class="tex-btn" data-surface="linen-cloth">精裝布紋</button>
+                <button type="button" class="tex-btn" data-surface="leather-grain">荔枝皮紋</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="slider-pair" id="textureDepthRow">
+            <div class="slider-head">
+              <label for="textureDepthRange">紋理深淺 Texture Depth</label>
+              <span class="val-badge" id="textureDepthVal">100%</span>
+            </div>
+            <input type="range" id="textureDepthRange" min="0" max="150" step="5" value="100" />
+          </div>
+
+          <div class="control-row inline-between">
+            <span class="field-label">書頁邊色 Page Edge</span>
+            <div class="swatch-row">
+              <button type="button" class="swatch active" data-page-color="#f1ece1" style="background:#f1ece1" title="米白道林紙"></button>
+              <button type="button" class="swatch" data-page-color="#e5d7be" style="background:#e5d7be" title="暖黃藝術紙"></button>
+              <button type="button" class="swatch" data-page-color="#f8f8f6" style="background:#f8f8f6" title="純白銅版紙"></button>
+              <button type="button" class="swatch" data-page-color="#272a30" style="background:#272a30" title="黑邊刷色"></button>
+              <button type="button" class="swatch" data-page-color="#c9a24b" style="background:#c9a24b" title="鎏金書口"></button>
+              <input type="color" id="pageColorPicker" value="#f1ece1" title="自訂書頁邊色" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Hot-Foil Stamping -->
+        <section class="panel-section foil-section">
+          <div class="section-title">
+            <span>02. 燙金工藝 Hot-Foil Stamping</span>
+            <span class="section-sub">自動偵測圖案反光</span>
+          </div>
+
+          <div class="upload-grid">
+            <div class="upload-card foil-card" data-foil-slot="frontFoil">
+              <input type="file" id="uploadFrontFoil" accept="image/*" hidden />
+              <div class="upload-thumb foil-thumb" id="thumbFrontFoil"></div>
+              <div class="upload-meta">
+                <div class="upload-name">封面燙金位 Front Foil</div>
+                <div class="upload-dim" id="dimFrontFoil">未啟用（支援透明PNG / 黑白稿）</div>
+                <div class="upload-btns">
+                  <button type="button" class="mini-btn primary" data-foil-pick="frontFoil">上傳燙金圖</button>
+                  <button type="button" class="mini-btn" data-foil-demo="frontFoil">範例</button>
+                  <button type="button" class="mini-btn" data-foil-clear="frontFoil">清除</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="upload-card foil-card" data-foil-slot="spineFoil">
+              <input type="file" id="uploadSpineFoil" accept="image/*" hidden />
+              <div class="upload-thumb foil-thumb" id="thumbSpineFoil"></div>
+              <div class="upload-meta">
+                <div class="upload-name">書脊燙金位 Spine Foil</div>
+                <div class="upload-dim" id="dimSpineFoil">未啟用（可單獨上傳書脊燙金）</div>
+                <div class="upload-btns">
+                  <button type="button" class="mini-btn primary" data-foil-pick="spineFoil">上傳燙金圖</button>
+                  <button type="button" class="mini-btn" data-foil-demo="spineFoil">範例</button>
+                  <button type="button" class="mini-btn" data-foil-clear="spineFoil">清除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-row inline-between">
+            <span class="field-label">燙金金屬色 Foil Color</span>
+            <div class="swatch-row">
+              <button type="button" class="swatch foil-swatch active" data-foil-color="#e6bf64" style="background:#e6bf64" title="經典金 Gold"></button>
+              <button type="button" class="swatch foil-swatch" data-foil-color="#ead39c" style="background:#ead39c" title="香檳金 Champagne"></button>
+              <button type="button" class="swatch foil-swatch" data-foil-color="#e5a68e" style="background:#e5a68e" title="玫瑰金 Rose Gold"></button>
+              <button type="button" class="swatch foil-swatch" data-foil-color="#e2e6ec" style="background:#e2e6ec" title="亮銀 Silver"></button>
+              <button type="button" class="swatch foil-swatch" data-foil-color="#d4895e" style="background:#d4895e" title="古銅 Copper"></button>
+              <input type="color" id="foilColorPicker" value="#e6bf64" title="自訂燙金顏色" />
+            </div>
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="foilThresholdRange">自動偵測閥值 Threshold</label>
+              <span class="val-badge" id="foilThresholdVal">50%</span>
+            </div>
+            <input type="range" id="foilThresholdRange" min="15" max="85" step="1" value="50" />
+          </div>
+
+          <div class="control-row inline-between">
+            <span class="field-label">反轉燙金選區 Invert Mask</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="foilInvertToggle" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="foilSheenRange">金屬反光光澤 Foil Sheen</label>
+              <span class="val-badge" id="foilSheenVal">78%</span>
+            </div>
+            <input type="range" id="foilSheenRange" min="20" max="100" step="2" value="78" />
+          </div>
+        </section>
+
+        <!-- 3. Book Dimensions (mm) -->
+        <section class="panel-section">
+          <div class="section-title">
+            <span>03. 書本尺寸 Dimensions</span>
+            <span class="section-sub">單位: mm</span>
+          </div>
+
+          <div class="preset-pills" id="sizePresetGroup">
+            <button type="button" class="preset-pill active" data-w="148" data-h="210" data-t="24">A5 (148×210)</button>
+            <button type="button" class="preset-pill" data-w="176" data-h="250" data-t="28">B5 (176×250)</button>
+            <button type="button" class="preset-pill" data-w="210" data-h="297" data-t="30">A4 (210×297)</button>
+            <button type="button" class="preset-pill" data-w="110" data-h="178" data-t="18">口袋書</button>
+            <button type="button" class="preset-pill" data-w="220" data-h="220" data-t="32">正方形</button>
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="widthMmRange">闊度 Width (mm)</label>
+              <input type="number" id="widthMmInput" min="80" max="350" step="1" value="148" />
+            </div>
+            <input type="range" id="widthMmRange" min="80" max="350" step="1" value="148" />
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="heightMmRange">高度 Height (mm)</label>
+              <input type="number" id="heightMmInput" min="100" max="420" step="1" value="210" />
+            </div>
+            <input type="range" id="heightMmRange" min="100" max="420" step="1" value="210" />
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="thicknessMmRange">書脊厚度 Spine (mm)</label>
+              <input type="number" id="thicknessMmInput" min="4" max="90" step="1" value="24" />
+            </div>
+            <input type="range" id="thicknessMmRange" min="4" max="90" step="1" value="24" />
+          </div>
+        </section>
+
+        <!-- 4. Camera & Angle -->
+        <section class="panel-section">
+          <div class="section-title">
+            <span>04. 鏡頭遠近與角度 Camera</span>
+            <span class="section-sub">支援滑鼠拖曳縮放</span>
+          </div>
+
+          <div class="preset-pills" id="camPresetGroup">
+            <button type="button" class="preset-pill active" data-dist="6.8" data-pitch="3" data-yaw="0" data-tilt="0" data-lens="50">參考平視 0°</button>
+            <button type="button" class="preset-pill" data-dist="6.6" data-pitch="12" data-yaw="-22" data-tilt="-4" data-lens="55">影樓經典</button>
+            <button type="button" class="preset-pill" data-dist="7.2" data-pitch="24" data-yaw="28" data-tilt="0" data-lens="45">高角度俯視</button>
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="camDistRange">遠近 Distance</label>
+              <span class="val-badge" id="camDistVal">6.80</span>
+            </div>
+            <input type="range" id="camDistRange" min="2.4" max="12.0" step="0.05" value="6.8" />
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="camLensRange">鏡頭焦距 Lens (mm)</label>
+              <span class="val-badge" id="camLensVal">50 mm</span>
+            </div>
+            <input type="range" id="camLensRange" min="28" max="85" step="1" value="50" />
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="camPitchRange">仰俯角 Pitch (°)</label>
+              <span class="val-badge" id="camPitchVal">3°</span>
+            </div>
+            <input type="range" id="camPitchRange" min="-45" max="60" step="1" value="3" />
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="camYawRange">水平偏角 Yaw (°)</label>
+              <span class="val-badge" id="camYawVal">0°</span>
+            </div>
+            <input type="range" id="camYawRange" min="-180" max="180" step="1" value="0" />
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="bookTiltRange">書本傾角 Tilt (°)</label>
+              <span class="val-badge" id="bookTiltVal">0°</span>
+            </div>
+            <input type="range" id="bookTiltRange" min="-25" max="25" step="1" value="0" />
+          </div>
+        </section>
+
+        <!-- 5. Turntable 360 Rotation -->
+        <section class="panel-section">
+          <div class="section-title">
+            <span>05. 360° 旋轉動畫 Turntable</span>
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="loopDurationRange">每圈時間 Duration (秒)</label>
+              <span class="val-badge" id="loopDurationVal">12 s</span>
+            </div>
+            <input type="range" id="loopDurationRange" min="2" max="24" step="1" value="12" />
+          </div>
+
+          <div class="control-row">
+            <span class="field-label">旋轉方向 Direction</span>
+            <div class="seg-group" id="directionGroup">
+              <button type="button" class="seg-btn active" data-dir="1">書脊優先 (參考方向)</button>
+              <button type="button" class="seg-btn" data-dir="-1">書口優先</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Studio Lighting & Background -->
+        <section class="panel-section">
+          <div class="section-title">
+            <span>06. 影樓光影與背景 Studio</span>
+          </div>
+
+          <div class="control-row">
+            <span class="field-label">背景模式 Background</span>
+            <div class="seg-group" id="bgGroup">
+              <button type="button" class="seg-btn active" data-bg="transparent">透明 Alpha</button>
+              <button type="button" class="seg-btn" data-bg="black">純黑 Black</button>
+              <button type="button" class="seg-btn" data-bg="white">純白 White</button>
+            </div>
+          </div>
+
+          <div class="control-row inline-between">
+            <span class="field-label">地面接觸陰影 Floor Shadow</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="floorShadowToggle" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+
+          <div class="control-row">
+            <span class="field-label">影樓燈光組合 Lighting Rig</span>
+            <div class="seg-group two-by-two" id="lightingPresetGroup">
+              <button type="button" class="seg-btn active" data-light="soft">影樓柔和</button>
+              <button type="button" class="seg-btn" data-light="dramatic">戲劇對比</button>
+              <button type="button" class="seg-btn" data-light="highkey">明亮商業</button>
+              <button type="button" class="seg-btn" data-light="warm">暖調藝廊</button>
+            </div>
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="exposureRange">曝光亮度 Exposure</label>
+              <span class="val-badge" id="exposureVal">1.00</span>
+            </div>
+            <input type="range" id="exposureRange" min="0.5" max="1.8" step="0.02" value="1.0" />
+          </div>
+
+          <div class="slider-pair">
+            <div class="slider-head">
+              <label for="lightAngleRange">燈光角度 Light Angle (°)</label>
+              <span class="val-badge" id="lightAngleVal">0°</span>
+            </div>
+            <input type="range" id="lightAngleRange" min="-180" max="180" step="1" value="0" />
+          </div>
+        </section>
+
+        <!-- 7. HD Video & Image Export -->
+        <section class="panel-section export-section">
+          <div class="section-title">
+            <span>07. HD 匯出 Export</span>
+            <span class="section-sub">無縫 360° 循環</span>
+          </div>
+
+          <label class="field">
+            <span>影片格式 Format</span>
+            <select id="exportFormatSelect">
+              <option value="prores4444" selected>MOV — Apple ProRes 4444 (支援透明通道)</option>
+              <option value="webm-vp9">WebM — VP9 (HD · 支援透明通道)</option>
+              <option value="webm-vp8">WebM — VP8 (高相容性)</option>
+            </select>
+          </label>
+
+          <div class="control-row two-col">
+            <label class="field">
+              <span>HD 解像度</span>
+              <select id="exportResSelect">
+                <option value="1920x1080" selected>1920 × 1080 (16:9)</option>
+                <option value="1080x1080">1080 × 1080 (1:1)</option>
+                <option value="1280x720">1280 × 720 (720p)</option>
+                <option value="1080x1920">1080 × 1920 (9:16)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>幀率 FPS</span>
+              <select id="exportFpsSelect">
+                <option value="25">25 fps</option>
+                <option value="30" selected>30 fps</option>
+                <option value="60">60 fps</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="export-actions">
+            <button type="button" class="export-primary-btn" id="exportVideoBtn">
+              匯出 HD 360° 影片
+            </button>
+            <button type="button" class="export-secondary-btn" id="exportPngBtn">
+              擷取 HD PNG
+            </button>
+          </div>
+
+          <div class="export-status" id="exportStatusText">
+            準備就緒 — ProRes 4444 與 WebM VP9 均支援純透明背景輸出。
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Export Progress Modal -->
+  <div class="modal-backdrop hidden" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="exportModalTitle">正在算圖並匯出 HD 影片</h2>
+        <span class="modal-badge" id="exportModalFormatBadge">MOV · ProRes 4444</span>
+      </div>
+      <p class="modal-msg" id="exportModalMsg">正在準備影樓算圖引擎...</p>
+      <div class="progress-track">
+        <div class="progress-fill" id="exportProgressBar" style="width: 0%"></div>
+      </div>
+      <div class="modal-stats">
+        <span id="exportFrameCount">Frame 0 / 0</span>
+        <span id="exportElapsed">0.0s</span>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="cancel-export-btn" id="cancelExportBtn">取消匯出</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
