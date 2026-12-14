@@ -294,6 +294,9 @@ controls.addEventListener('change', () => {
   document.getElementById('camPitchVal').textContent = `${state.camPitchDeg}°`;
   document.getElementById('camYawRange').value = state.camYawDeg;
   document.getElementById('camYawVal').textContent = `${state.camYawDeg}°`;
+  syncRangeFill(document.getElementById('camDistRange'));
+  syncRangeFill(document.getElementById('camPitchRange'));
+  syncRangeFill(document.getElementById('camYawRange'));
 });
 
 // ==================== BACKGROUND & LIGHTING ====================
@@ -357,12 +360,38 @@ const resizeObserver = new ResizeObserver(() => {
 });
 resizeObserver.observe(studioStage);
 
+// ==================== RANGE SLIDER FILL & ACCORDIONS ====================
+function syncRangeFill(el) {
+  if (!el) return;
+  const min = Number(el.min || 0);
+  const max = Number(el.max || 100);
+  const val = Number(el.value || 0);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  el.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(2)}%`);
+}
+
+function syncAllRangeFills() {
+  document.querySelectorAll('input[type="range"]').forEach(syncRangeFill);
+}
+
+function bindAccordions() {
+  document.querySelectorAll('.accordion-trigger').forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      const section = trigger.closest('.accordion-section');
+      if (!section) return;
+      const collapsed = section.classList.toggle('collapsed');
+      trigger.setAttribute('aria-expanded', String(!collapsed));
+    });
+  });
+}
+
 // ==================== TURNTABLE LOOP ====================
 function setTurntableAngleDeg(deg) {
   const wrapped = ((deg % 360) + 360) % 360;
   state.turntableAngleDeg = wrapped;
   turntablePivot.rotation.y = THREE.MathUtils.degToRad(wrapped);
   angleScrubSlider.value = wrapped.toFixed(1);
+  syncRangeFill(angleScrubSlider);
   angleReadout.textContent = `${Math.round(wrapped)}°`;
 }
 
@@ -532,7 +561,9 @@ function bindFoilControls() {
 
   const foilSwatches = document.querySelectorAll('.foil-swatch[data-foil-color]');
   const foilPicker = document.getElementById('foilColorPicker');
+  const foilHexVal = document.getElementById('foilHexVal');
   const refreshFoilPreviewsAndBook = () => {
+    if (foilHexVal) foilHexVal.textContent = state.foilColor.toUpperCase();
     updateFoilThumbPreview('frontFoil');
     updateFoilThumbPreview('spineFoil');
     scheduleRebuild(50);
@@ -609,6 +640,7 @@ function bindDimensionControls() {
       state[key] = val;
       nEl.value = val;
       rEl.value = val;
+      syncRangeFill(rEl);
       clearPresetActive('sizePresetGroup');
       rebuildBook();
     });
@@ -628,6 +660,7 @@ function bindDimensionControls() {
       document.getElementById('heightMmInput').value = state.heightMm;
       document.getElementById('thicknessMmRange').value = state.thicknessMm;
       document.getElementById('thicknessMmInput').value = state.thicknessMm;
+      syncAllRangeFills();
       rebuildBook();
     });
   });
@@ -648,6 +681,7 @@ function syncCameraUIInputs() {
   document.getElementById('camYawVal').textContent = `${state.camYawDeg}°`;
   document.getElementById('bookTiltRange').value = state.bookTiltDeg;
   document.getElementById('bookTiltVal').textContent = `${state.bookTiltDeg}°`;
+  syncAllRangeFills();
 }
 
 function bindCameraControls() {
@@ -688,9 +722,17 @@ function bindCameraControls() {
     const defaultBtn = document.querySelector('#camPresetGroup .preset-pill[data-yaw="0"]');
     defaultBtn?.click();
   });
+
+  document.getElementById('panelResetCamBtn')?.addEventListener('click', () => {
+    resetCamBtn.click();
+  });
 }
 
 function bindControls() {
+  bindAccordions();
+  document.querySelectorAll('input[type="range"]').forEach((el) => {
+    el.addEventListener('input', () => syncRangeFill(el));
+  });
   bindUploadCards();
   bindFoilControls();
   bindDimensionControls();
@@ -726,18 +768,21 @@ function bindControls() {
 
   const swatches = document.querySelectorAll('.swatch[data-page-color]');
   const pagePicker = document.getElementById('pageColorPicker');
+  const pageHexVal = document.getElementById('pageHexVal');
   swatches.forEach((sw) => {
     sw.addEventListener('click', () => {
       swatches.forEach((s) => s.classList.remove('active'));
       sw.classList.add('active');
       state.pageColor = sw.dataset.pageColor;
       pagePicker.value = state.pageColor;
+      if (pageHexVal) pageHexVal.textContent = state.pageColor.toUpperCase();
       rebuildBook();
     });
   });
   pagePicker.addEventListener('input', () => {
     swatches.forEach((s) => s.classList.remove('active'));
     state.pageColor = pagePicker.value;
+    if (pageHexVal) pageHexVal.textContent = state.pageColor.toUpperCase();
     scheduleRebuild(45);
   });
 
@@ -934,6 +979,7 @@ function init() {
   updateFoilThumbPreview('spineFoil');
 
   bindControls();
+  syncAllRangeFills();
   applyBackgroundMode(state.backgroundMode);
   studioLighting.setShadowEnabled(state.floorShadow);
   rebuildBook();
